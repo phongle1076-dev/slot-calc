@@ -1,5 +1,5 @@
 // Cache các file của app để mở được khi không có mạng.
-const CACHE = 'slotcalc-v1';
+const CACHE = 'slotcalc-v2';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

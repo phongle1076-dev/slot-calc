@@ -31,9 +31,21 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 <style>
 .top{position:sticky;top:0;z-index:5;background:rgba(7,8,9,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 16px 12px}
 .wrap{max-width:560px;margin:0 auto}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
-.bar h1{margin:0;font-size:26px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
-.bar h1 span{color:var(--green)}
+.hdr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t r" "a a";align-items:center;gap:10px 12px}
+.hdr h1{grid-area:t;margin:0;font-size:26px;line-height:1.1;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.hdr h1 span{color:var(--green)}
+.hdr #reset{grid-area:r}
+.hdr .seg{grid-area:a}
+.toptabs{display:none}
+.toptabs button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-size:15px;font-weight:600}
+.toptabs button[aria-current=page]{background:var(--line2);color:var(--ink)}
+@media (min-width:900px){
+  .wrap{max-width:1200px}
+  .top{padding-top:calc(env(safe-area-inset-top) + 14px);padding-bottom:14px}
+  .hdr{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"t n a r";gap:24px}
+  .toptabs{display:flex;grid-area:n;gap:4px;padding:3px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+  .hdr .seg{width:100%;max-width:460px;justify-self:end}
+}
 .ghost{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--mut);font-size:14px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
 .seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-size:15px;font-weight:600;line-height:1.1}
@@ -41,16 +53,19 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 .seg button[aria-pressed=true]{background:var(--green);color:#04140d}
 </style>
 <header class="top">
-  <div class="wrap">
-    <div class="bar">
-      <h1>Slot <span>Calc</span></h1>
-      <button class="ghost" id="reset" type="button">Đặt lại</button>
-    </div>
+  <div class="wrap hdr">
+    <h1>Slot <span>Calc</span></h1>
+    <nav class="toptabs" aria-label="Chuyển tab">
+      <button type="button" data-tab="calc" aria-current="page">Tính toán</button>
+      <button type="button" data-tab="matrix">Ma trận</button>
+      <button type="button" data-tab="compare">So sánh</button>
+    </nav>
     <div class="seg" id="acc" role="group" aria-label="Tài khoản">
       <button type="button" data-a="moomoo" aria-pressed="true">Moomoo<small>Stock · USD</small></button>
       <button type="button" data-a="binance" aria-pressed="false">Binance<small>Crypto · USDT</small></button>
       <button type="button" data-a="okx" aria-pressed="false">OKX<small>Crypto · USDT</small></button>
     </div>
+    <button class="ghost" id="reset" type="button">Đặt lại</button>
   </div>
 </header>
 
@@ -81,6 +96,7 @@ main{padding:16px 16px calc(env(safe-area-inset-bottom) + 96px)}
 </style>
 <main>
 <section class="wrap view" id="v-calc" aria-label="Tính toán">
+  <div class="view" id="calcIn">
   <div class="card">
     <h2>Input <small id="accMeta">Moomoo · Stock</small></h2>
     <div class="fields">
@@ -95,6 +111,7 @@ main{padding:16px 16px calc(env(safe-area-inset-bottom) + 96px)}
     </div>
   </div>
   <p class="note" id="note"></p>
+  </div>
 
 <style>
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -109,10 +126,19 @@ th{font-weight:500;font-size:12px;color:var(--mut)}
 th:first-child,td:first-child{text-align:left}
 tr:last-child td{border-bottom:0}
 td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+@media (min-width:900px){
+  main{padding:24px 24px 48px}
+  #v-calc:not([hidden]){display:grid;grid-template-columns:380px minmax(0,1fr);align-items:start;gap:20px}
+  #calcIn{position:sticky;top:96px}
+  .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #chart{height:260px}
+}
 </style>
+  <div class="view">
   <div class="card"><h2>Key numbers</h2><div class="tiles" id="tiles"></div></div>
   <div class="card"><h2><span>Equity khi thua <b id="fT">10</b> slot liên tiếp</span><small id="ccy2">USD</small></h2><svg id="chart" role="img" aria-label="Biểu đồ equity giảm dần qua các slot thua"></svg></div>
   <div class="card"><h2>Equity decay chi tiết <small id="ccy3">USD</small></h2><table id="decay"><thead><tr><th>#</th><th>Đầu</th><th>Risk</th><th>Cuối</th><th>DD</th></tr></thead><tbody></tbody></table></div>
+  </div>
 </section>
 
 <style>
@@ -126,6 +152,11 @@ td{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .rec div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 6px;text-align:center}
 .rec span{display:block;font-size:12px;color:var(--mut)}
 .rec b{font:600 22px var(--mono)}
+@media (min-width:900px){
+  #v-matrix:not([hidden]){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;gap:20px}
+  #v-matrix>.card:first-child{grid-row:span 2}
+  .mx .c{height:46px;font-size:15px}
+}
 </style>
 <div class="wrap view" id="v-matrix" hidden aria-label="Ma trận">
   <div class="card">
@@ -152,6 +183,10 @@ td{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .cmp{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .cmp h3{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--mut)}
 .cmp .vals div{font:500 14px/1.35 var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media (min-width:900px){
+  #v-compare{max-width:900px}
+  .cmp .vals div{font-size:16px}
+}
 </style>
 <div class="wrap view" id="v-compare" hidden aria-label="So sánh">
   <div class="cmpHead"><div><b>Moomoo</b><span>Stock</span></div><div><b>Binance</b><span>Crypto</span></div><div><b>OKX</b><span>Crypto</span></div></div>
@@ -166,6 +201,7 @@ td{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tabs button{min-height:52px;border:0;background:transparent;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;border-radius:10px}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-current=page]{color:var(--green)}
+@media (min-width:900px){.tabs{display:none}}
 .dlg{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:grid;place-items:end center;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
 .dlg>div{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:18px}
 .dlg p{margin:0 0 16px;font-size:16px}
@@ -382,7 +418,7 @@ function setTab(tab) {
   $('v-calc').hidden = tab !== 'calc';
   $('v-matrix').hidden = tab !== 'matrix';
   $('v-compare').hidden = tab !== 'compare';
-  document.querySelectorAll('.tabs button').forEach(b => {
+  document.querySelectorAll('button[data-tab]').forEach(b => {
     if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   $('acc').style.display = tab === 'compare' ? 'none' : '';
@@ -413,7 +449,7 @@ document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', (
 document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
   st.inputs[st.active].mode = b.dataset.m; save(); renderInputs(); renderOut();
 }));
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+document.querySelectorAll('button[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 $('reset').addEventListener('click', () => {
   $('dlgText').textContent = 'Đặt lại input của ' + ACC[st.active].label + ' về mặc định?';
   $('dlg').hidden = false; $('dlgNo').focus();
