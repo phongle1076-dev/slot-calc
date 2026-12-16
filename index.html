@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Slot Calc</title>
+<meta name="claude:search" content="Máy tính quản lý vốn theo slot cho trader, tối ưu cho iPhone: 1 slot bằng 1R là mức lỗ tối đa. Người dùng nhập vốn, % rủi ro, win rate và avg R cho ba tài khoản để xem drawdown khi thua liên tiếp, expectancy, xác suất chuỗi thua và bảng so sánh. Giao diện tối kiểu terminal với ba tab ở đáy màn hình, giống một app position sizing và risk of ruin calculator.">
+<meta name="theme-color" content="#070809">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Slot Calc">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#070809;--panel:#0d0f12;--panel2:#0a0c0e;--line:#1e2329;--line2:#2a3038;--ink:#e8eaed;--mut:#9aa1a9;--green:#00c97a;--amber:#f0b429;--red:#ff6b6b;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.n{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pos{color:var(--green)}.neg{color:var(--red)}.warn{color:var(--amber)}.mut{color:var(--mut)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:rgba(7,8,9,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 16px 12px}
+.wrap{max-width:560px;margin:0 auto}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.bar h1{margin:0;font-size:26px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.bar h1 span{color:var(--green)}
+.ghost{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--mut);font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+.seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-size:15px;font-weight:600;line-height:1.1}
+.seg button small{display:block;font-size:11px;font-weight:400;opacity:.8}
+.seg button[aria-pressed=true]{background:var(--green);color:#04140d}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="bar">
+      <h1>Slot <span>Calc</span></h1>
+      <button class="ghost" id="reset" type="button">Đặt lại</button>
+    </div>
+    <div class="seg" id="acc" role="group" aria-label="Tài khoản">
+      <button type="button" data-a="moomoo" aria-pressed="true">Moomoo<small>Stock · USD</small></button>
+      <button type="button" data-a="binance" aria-pressed="false">Binance<small>Crypto · USDT</small></button>
+      <button type="button" data-a="okx" aria-pressed="false">OKX<small>Crypto · USDT</small></button>
+    </div>
+  </div>
+</header>
+
+<style>
+main{padding:16px 16px calc(env(safe-area-inset-bottom) + 96px)}
+.view{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 12px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card h2 b{font-weight:600}
+.card h2 small{font-size:12px;font-weight:400;color:var(--mut)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+.f label,.f .lbl{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
+.box{display:flex;align-items:center;gap:6px;height:48px;padding:0 12px;background:var(--bg);border:1px solid var(--line2);border-radius:10px}
+.box:focus-within{border-color:var(--green)}
+.box input{flex:1;width:100%;height:100%;border:0;background:transparent;color:var(--ink);font:17px var(--mono);outline:none;padding:0}
+.box i{font-style:normal;font:13px var(--mono);color:var(--mut)}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;height:48px;background:var(--bg);border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.step button{height:100%;border:0;background:var(--panel2);font-size:22px;line-height:1;color:var(--ink)}
+.step button:active{background:var(--line2)}
+.step output{text-align:center;font:17px var(--mono)}
+.mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.mode button{min-height:42px;border:0;border-radius:8px;background:transparent;color:var(--mut);font-weight:600;font-size:15px}
+.mode button[aria-pressed=true]{background:var(--line2);color:var(--ink)}
+.hint{margin:8px 0 0;font-size:13px;color:var(--mut)}
+.note{margin:0 4px;font-size:13px;line-height:1.55;color:var(--mut)}
+.note b{font-weight:500;color:var(--ink)}
+</style>
+<main>
+<section class="wrap view" id="v-calc" aria-label="Tính toán">
+  <div class="card">
+    <h2>Input <small id="accMeta">Moomoo · Stock</small></h2>
+    <div class="fields">
+      <div class="f full"><label for="f-V">Vốn ban đầu</label><div class="box"><input id="f-V" data-k="V" inputmode="decimal" autocomplete="off"><i id="ccy">USD</i></div></div>
+      <div class="f"><label for="f-r">Max loss / slot</label><div class="box"><input id="f-r" data-k="r" inputmode="decimal" autocomplete="off"><i>%</i></div></div>
+      <div class="f"><span class="lbl" id="l-t">Số trade / slot</span><div class="step" role="group" aria-labelledby="l-t"><button type="button" data-s="t" data-d="-1" aria-label="Giảm số trade">−</button><output id="o-t">2</output><button type="button" data-s="t" data-d="1" aria-label="Tăng số trade">+</button></div></div>
+      <div class="f"><label for="f-R">Avg win (R)</label><div class="box"><input id="f-R" data-k="R" inputmode="decimal" autocomplete="off"><i>R</i></div></div>
+      <div class="f"><label for="f-wr">Win rate</label><div class="box"><input id="f-wr" data-k="wr" inputmode="decimal" autocomplete="off"><i>%</i></div></div>
+      <div class="f"><span class="lbl" id="l-F">Slot fail liên tiếp (F)</span><div class="step" role="group" aria-labelledby="l-F"><button type="button" data-s="F" data-d="-1" aria-label="Giảm F">−</button><output id="o-F">10</output><button type="button" data-s="F" data-d="1" aria-label="Tăng F">+</button></div></div>
+      <div class="f"><span class="lbl" id="l-N">N slot xét xác suất</span><div class="step" role="group" aria-labelledby="l-N"><button type="button" data-s="N" data-d="-5" aria-label="Giảm N">−</button><output id="o-N">50</output><button type="button" data-s="N" data-d="5" aria-label="Tăng N">+</button></div></div>
+      <div class="f full"><span class="lbl" id="l-m">Chế độ</span><div class="mode" role="group" aria-labelledby="l-m"><button type="button" data-m="Compounding" aria-pressed="true">Compounding</button><button type="button" data-m="Fixed" aria-pressed="false">Fixed</button></div><p class="hint" id="modeHint">Rủi ro % trên equity hiện tại</p></div>
+    </div>
+  </div>
+  <p class="note" id="note"></p>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.tile .l{font-size:12px;line-height:1.35;color:var(--mut)}
+.tile .v{font:600 20px/1.2 var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile .s{font-size:12px;line-height:1.35;color:var(--mut)}
+#chart{display:block;width:100%;height:210px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;font-size:12px;color:var(--mut)}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+</style>
+  <div class="card"><h2>Key numbers</h2><div class="tiles" id="tiles"></div></div>
+  <div class="card"><h2><span>Equity khi thua <b id="fT">10</b> slot liên tiếp</span><small id="ccy2">USD</small></h2><svg id="chart" role="img" aria-label="Biểu đồ equity giảm dần qua các slot thua"></svg></div>
+  <div class="card"><h2>Equity decay chi tiết <small id="ccy3">USD</small></h2><table id="decay"><thead><tr><th>#</th><th>Đầu</th><th>Risk</th><th>Cuối</th><th>DD</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<style>
+.mx{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr));gap:6px}
+.mx .h{font-size:12px;color:var(--mut);text-align:center;align-self:center}
+.mx .h:first-child,.mx .w{text-align:left}
+.mx .w{font:13px var(--mono);color:var(--mut);align-self:center}
+.mx .c{height:40px;border-radius:8px;display:grid;place-items:center;font:14px var(--mono);font-variant-numeric:tabular-nums;border:1.5px solid transparent}
+.mx .cur{border-color:var(--green);font-weight:700}
+.rec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rec div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 6px;text-align:center}
+.rec span{display:block;font-size:12px;color:var(--mut)}
+.rec b{font:600 22px var(--mono)}
+</style>
+<div class="wrap view" id="v-matrix" hidden aria-label="Ma trận">
+  <div class="card">
+    <h2>Expectancy (R / slot)</h2>
+    <p class="hint" style="margin:0 0 12px">= WR × avg R − (1 − WR). Ô viền xanh là cấu hình đang dùng.</p>
+    <div class="mx" id="mx"></div>
+  </div>
+  <div class="card">
+    <h2>Slot thắng cần để recover</h2>
+    <div class="rec" id="rec"></div>
+    <p class="hint" id="recNote"></p>
+  </div>
+  <div class="card">
+    <h2><span>Rủi ro chuỗi <b id="fT2">10</b> fail theo win rate</span></h2>
+    <table id="streak"><thead><tr><th>WR</th><th>P(F fail liên tiếp)</th><th>Slot TB tới chuỗi</th></tr></thead><tbody></tbody></table>
+  </div>
+</div>
+
+<style>
+.cmpHead,.cmp .vals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.cmpHead{padding:0 14px}
+.cmpHead b{display:block;font-size:15px}
+.cmpHead span{font-size:12px;color:var(--mut)}
+.cmp{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.cmp h3{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--mut)}
+.cmp .vals div{font:500 14px/1.35 var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+</style>
+<div class="wrap view" id="v-compare" hidden aria-label="So sánh">
+  <div class="cmpHead"><div><b>Moomoo</b><span>Stock</span></div><div><b>Binance</b><span>Crypto</span></div><div><b>OKX</b><span>Crypto</span></div></div>
+  <div id="cmp" class="view"></div>
+</div>
+
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(10,12,14,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(env(safe-area-inset-bottom) + 6px)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.tabs button{min-height:52px;border:0;background:transparent;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;border-radius:10px}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=page]{color:var(--green)}
+.dlg{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:grid;place-items:end center;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.dlg>div{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:18px}
+.dlg p{margin:0 0 16px;font-size:16px}
+.dlg .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dlg button{min-height:48px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);font-weight:600}
+.dlg .danger{background:var(--red);border-color:var(--red);color:#1a0606}
+</style>
+<nav class="tabs" aria-label="Chuyển tab">
+  <div class="wrap">
+    <button type="button" data-tab="calc" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2M8 18h2M14 18h2"/></svg>Tính toán</button>
+    <button type="button" data-tab="matrix"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg>Ma trận</button>
+    <button type="button" data-tab="compare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V10M12 20V4M18 20v-7"/></svg>So sánh</button>
+  </div>
+</nav>
+
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgText">
+  <div>
+    <p id="dlgText">Đặt lại input của Moomoo về mặc định?</p>
+    <div class="row"><button type="button" id="dlgNo">Huỷ</button><button type="button" class="danger" id="dlgYes">Đặt lại</button></div>
+  </div>
+</div>
+
+<script>
+{
+const ACC = {
+  moomoo:  { label: 'Moomoo',  market: 'Stock',  ccy: 'USD' },
+  binance: { label: 'Binance', market: 'Crypto', ccy: 'USDT' },
+  okx:     { label: 'OKX',     market: 'Crypto', ccy: 'USDT' }
+};
+// r và wr nhập theo % (2 = 2%)
+const DEF = {
+  moomoo:  { V: 10000, r: 2,   t: 2, F: 10, R: 2.5, wr: 35, mode: 'Compounding', N: 50 },
+  binance: { V: 5000,  r: 1.5, t: 3, F: 10, R: 3,   wr: 30, mode: 'Compounding', N: 50 },
+  okx:     { V: 3000,  r: 1.5, t: 3, F: 10, R: 3,   wr: 30, mode: 'Compounding', N: 50 }
+};
+const BOUNDS = { t: [1, 20], F: [1, 50], N: [5, 500] };
+const KEY = 'slotcalc-web-v1';
+const $ = (id) => document.getElementById(id);
+
+function load() {
+  const d = { active: 'moomoo', tab: 'calc', inputs: {} };
+  try {
+    const p = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (p && typeof p === 'object') {
+      if (ACC[p.active]) d.active = p.active;
+      if (['calc', 'matrix', 'compare'].includes(p.tab)) d.tab = p.tab;
+      if (p.inputs && typeof p.inputs === 'object') d.inputs = p.inputs;
+    }
+  } catch (e) {}
+  for (const k in ACC) {
+    const saved = d.inputs[k] && typeof d.inputs[k] === 'object' ? d.inputs[k] : {};
+    const merged = { ...DEF[k] };
+    for (const f of ['V', 'r', 't', 'F', 'R', 'wr', 'N']) if (isFinite(+saved[f]) && saved[f] !== '') merged[f] = +saved[f];
+    if (saved.mode === 'Fixed' || saved.mode === 'Compounding') merged.mode = saved.mode;
+    d.inputs[k] = merged;
+  }
+  return d;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+let st = load();
+
+// Port 1:1 từ hàm compute() của Slot Trading Calculator bản web
+function compute(s) {
+  const V = Math.max(0, +s.V || 0), r = Math.max(0, +s.r || 0) / 100, t = Math.max(1, Math.round(+s.t || 1));
+  const F = Math.max(0, Math.round(+s.F || 0)), R = Math.max(0, +s.R || 0);
+  const wr = Math.min(1, Math.max(0, (+s.wr || 0) / 100)), N = Math.max(0, Math.round(+s.N || 0));
+  const compound = s.mode === 'Compounding';
+  const riskPerSlot = V * r, riskPerTrade = riskPerSlot / t, winPerSlot = riskPerSlot * R;
+  const decay = [];
+  let eq = V;
+  for (let i = 1; i <= F; i++) {
+    const start = eq, risk = compound ? start * r : V * r, end = start - risk;
+    decay.push({ slot: i, start, risk, end, dd: V > 0 ? 1 - end / V : 0 });
+    eq = end;
+  }
+  const eqAfter = eq, totalLoss = V - eqAfter, ddPct = V > 0 ? totalLoss / V : 0;
+  const recoveryPct = eqAfter > 0 ? V / eqAfter - 1 : 1;
+  const recov = (rr) => {
+    if (eqAfter >= V) return 0;
+    if (eqAfter <= 0) return null;
+    const x = compound ? Math.log(V / eqAfter) / Math.log(1 + r * rr) : totalLoss / (riskPerSlot * rr);
+    return isFinite(x) ? Math.ceil(x) : null;
+  };
+  const expR = wr * R - (1 - wr), expUsd = expR * riskPerSlot, pF = Math.pow(1 - wr, F);
+  const toStreak = (pF > 0 && wr > 0) ? (1 - pF) / (wr * pF) : null;
+  const Q = [];
+  for (let n = 0; n <= N; n++) {
+    if (n < F) Q.push(1);
+    else if (n === F) Q.push(1 - pF);
+    else Q.push(Q[n - 1] - wr * pF * Q[n - F - 1]);
+  }
+  const wrRows = [0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50], rCols = [2, 3, 4, 5];
+  return {
+    V, F, N, compound, riskPerSlot, riskPerTrade, winPerSlot, decay, eqAfter, ddPct, recoveryPct,
+    slotsToRecover: recov(R), breakeven: 1 / (1 + R), expR, expUsd, pF, toStreak,
+    profitN: N * expUsd, pStreakN: Math.max(0, Math.min(1, 1 - Q[N])),
+    wrRows, rCols,
+    mxExp: wrRows.map(w => rCols.map(rr => w * rr - (1 - w))),
+    mxRec: rCols.map(recov),
+    mxStreak: wrRows.map(w => { const pf = Math.pow(1 - w, F); return { w, pf, es: (pf > 0 && w > 0) ? (1 - pf) / (w * pf) : null }; })
+  };
+}
+
+const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const amount = (v) => (v == null || !isFinite(v)) ? '—' : (v < 0 ? '-' : '') + (Math.abs(v) >= 1000 ? nf0 : nf2).format(Math.abs(v));
+const money = (v, c) => (v == null || !isFinite(v)) ? '—' : amount(v) + ' ' + c;
+const pct = (v, d = 2) => (v == null || !isFinite(v)) ? '—' : (v * 100).toFixed(d) + '%';
+const num = (v, d = 2) => (v == null || !isFinite(v)) ? '—' : (+v).toFixed(d);
+const int = (v) => (v == null || !isFinite(v)) ? '—' : nf0.format(Math.round(v));
+const sign = (v) => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+const showNum = (v) => String(+(+v).toFixed(6));
+const parse = (s) => { const t = String(s).replace(/,/g, '.').replace(/\s/g, ''); if (t === '' || t === '.' || t === '-') return null; const v = Number(t); return isFinite(v) ? v : null; };
+
+function renderInputs() {
+  const a = st.active, s = st.inputs[a], acc = ACC[a];
+  document.querySelectorAll('#acc button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === a)));
+  $('accMeta').textContent = acc.label + ' · ' + acc.market;
+  for (const id of ['ccy', 'ccy2', 'ccy3']) $(id).textContent = acc.ccy;
+  document.querySelectorAll('input[data-k]').forEach(i => { i.value = showNum(s[i.dataset.k]); });
+  for (const k of ['t', 'F', 'N']) $('o-' + k).textContent = s[k];
+  document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === s.mode)));
+  $('modeHint').textContent = s.mode === 'Compounding' ? 'Rủi ro % trên equity hiện tại' : 'Rủi ro $ cố định theo vốn gốc';
+}
+
+function renderCalc(s, c, ccy) {
+  $('note').innerHTML = 'Risk / trade <b class="n">' + money(c.riskPerTrade, ccy) + '</b> · 1 slot thắng <b class="n">' + money(c.winPerSlot, ccy) +
+    '</b> (+' + pct(s.r / 100 * s.R) + ') · win rate hoà vốn <b class="n">' + pct(c.breakeven, 1) + '</b>';
+  const tiles = [
+    ['Risk / slot (1R)', money(c.riskPerSlot, ccy), pct(s.r / 100) + ' của vốn', 'warn'],
+    ['Expectancy / slot', money(c.expUsd, ccy), num(c.expR) + ' R', sign(c.expR)],
+    ['DD sau ' + c.F + ' fail', pct(c.ddPct), 'Equity ' + money(c.eqAfter, ccy), 'neg'],
+    ['Cần lãi để hoà vốn', pct(c.recoveryPct), c.slotsToRecover == null ? 'N/A' : c.slotsToRecover + ' slot thắng', ''],
+    ['P(' + c.F + ' fail liên tiếp)', pct(c.pF, 3), c.F + ' fail ngay từ slot kế', ''],
+    ['P(≥1 chuỗi F trong ' + c.N + ' slot)', pct(c.pStreakN, 1), 'Kỳ vọng tới chuỗi: ' + int(c.toStreak) + ' slot', c.pStreakN > 0.5 ? 'warn' : ''],
+    ['Lợi nhuận kỳ vọng ' + c.N + ' slot', money(c.profitN, ccy), 'Risk cố định', sign(c.profitN)],
+    ['Mode', s.mode, s.mode === 'Compounding' ? 'Rủi ro % trên equity hiện tại' : 'Rủi ro $ cố định theo vốn gốc', '']
+  ];
+  $('tiles').innerHTML = tiles.map(([l, v, sub, cls]) =>
+    '<div class="tile"><span class="l">' + l + '</span><span class="v ' + cls + '">' + v + '</span><span class="s">' + sub + '</span></div>').join('');
+  $('fT').textContent = c.F;
+  $('decay').tBodies[0].innerHTML = c.decay.map(d =>
+    '<tr><td class="mut">' + d.slot + '</td><td>' + amount(d.start) + '</td><td class="neg">' + amount(-d.risk) + '</td><td>' + amount(d.end) + '</td><td class="neg">' + pct(d.dd) + '</td></tr>').join('');
+  drawChart();
+}
+
+function drawChart() {
+  const svg = $('chart');
+  const s = st.inputs[st.active], c = compute(s);
+  const W = svg.clientWidth || 320, H = svg.clientHeight || 210;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  if (!(c.V > 0) || !c.decay.length) { svg.innerHTML = '<text x="0" y="24" fill="#9aa1a9" font-size="13">Nhập vốn lớn hơn 0 để xem biểu đồ.</text>'; return; }
+  const pts = [{ x: 0, y: c.V }].concat(c.decay.map(d => ({ x: d.slot, y: d.end })));
+  const minY = Math.min(...pts.map(p => p.y)), lo = minY - Math.abs(minY) * 0.06, hi = c.V * 1.03;
+  const L = 56, Rr = 10, T = 12, B = 28;
+  const X = (x) => L + (x / c.F) * (W - L - Rr), Y = (y) => T + (hi - y) / (hi - lo || 1) * (H - T - B);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p.x).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join(' ');
+  const mid = Math.round(c.F / 2);
+  let g = '';
+  g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(c.V) + '" y2="' + Y(c.V) + '" stroke="#9aa1a9" stroke-opacity=".55" stroke-dasharray="4 4"/>';
+  g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="#1e2329"/>';
+  g += '<text x="' + (L - 8) + '" y="' + (Y(c.V) + 4) + '" text-anchor="end" fill="#9aa1a9" font-size="11" font-family="ui-monospace,Menlo,monospace">' + amount(c.V) + '</text>';
+  g += '<text x="' + (L - 8) + '" y="' + (Y(minY) + 4) + '" text-anchor="end" fill="#ff6b6b" font-size="11" font-family="ui-monospace,Menlo,monospace">' + amount(minY) + '</text>';
+  for (const x of [0, mid, c.F].filter((v, i, a) => a.indexOf(v) === i))
+    g += '<text x="' + X(x) + '" y="' + (H - 9) + '" text-anchor="middle" fill="#9aa1a9" font-size="11" font-family="ui-monospace,Menlo,monospace">' + x + '</text>';
+  g += '<path d="' + line + '" fill="none" stroke="#ff6b6b" stroke-width="2" stroke-linejoin="round"/>';
+  g += pts.map(p => '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="2.6" fill="#ff6b6b"/>').join('');
+  svg.innerHTML = g;
+}
+
+function renderMatrix(s, c, ccy) {
+  const bg = (v) => v > 1 ? 'rgba(0,201,122,.26)' : v > 0 ? 'rgba(0,201,122,.12)' : v < -0.2 ? 'rgba(255,107,107,.26)' : v < 0 ? 'rgba(255,107,107,.12)' : 'transparent';
+  let h = '<span class="h">WR \\ R</span>' + c.rCols.map(r => '<span class="h">' + r + 'R</span>').join('');
+  c.wrRows.forEach((w, i) => {
+    h += '<span class="w">' + pct(w, 0) + '</span>';
+    c.rCols.forEach((rr, j) => {
+      const v = c.mxExp[i][j], cur = Math.abs(s.wr / 100 - w) < 1e-9 && Math.abs(s.R - rr) < 1e-9;
+      h += '<span class="c ' + sign(v) + (cur ? ' cur' : '') + '" style="background:' + bg(v) + '">' + num(v) + '</span>';
+    });
+  });
+  $('mx').innerHTML = h;
+  $('rec').innerHTML = c.rCols.map((r, j) => '<div><span>Avg ' + r + 'R</span><b>' + int(c.mxRec[j]) + '</b></div>').join('');
+  $('recNote').textContent = 'Tính từ equity sau ' + c.F + ' fail (' + money(c.eqAfter, ccy) + ').';
+  $('fT2').textContent = c.F;
+  $('streak').tBodies[0].innerHTML = c.mxStreak.map(r => '<tr><td class="mut">' + pct(r.w, 0) + '</td><td>' + pct(r.pf, 3) + '</td><td>' + int(r.es) + '</td></tr>').join('');
+}
+
+function renderCompare() {
+  const cols = Object.keys(ACC).map(k => ({ a: ACC[k], s: st.inputs[k], c: compute(st.inputs[k]) }));
+  const rows = [
+    ['Equity', x => [money(x.s.V, x.a.ccy), '']],
+    ['Risk / slot (1R)', x => [money(x.c.riskPerSlot, x.a.ccy), 'warn']],
+    ['Win rate / Avg R', x => [pct(x.s.wr / 100, 0) + ' / ' + num(x.s.R, 1) + 'R', '']],
+    ['Expectancy / slot', x => [money(x.c.expUsd, x.a.ccy), sign(x.c.expR)]],
+    ['DD sau F fail', x => [pct(x.c.ddPct) + ' · F=' + x.c.F, 'neg']],
+    ['Slot thắng để recover', x => [int(x.c.slotsToRecover), '']],
+    ['P(F fail liên tiếp)', x => [pct(x.c.pF, 3), '']],
+    ['P(≥1 chuỗi F trong N slot)', x => [pct(x.c.pStreakN, 1) + ' · N=' + x.c.N, x.c.pStreakN > 0.5 ? 'warn' : '']],
+    ['Lợi nhuận kỳ vọng N slot', x => [money(x.c.profitN, x.a.ccy), sign(x.c.profitN)]]
+  ];
+  $('cmp').innerHTML = rows.map(([name, fn]) =>
+    '<div class="cmp"><h3>' + name + '</h3><div class="vals">' + cols.map(x => { const [v, cls] = fn(x); return '<div class="' + cls + '">' + v + '</div>'; }).join('') + '</div></div>').join('');
+}
+
+function renderOut() {
+  const a = st.active, s = st.inputs[a], c = compute(s), ccy = ACC[a].ccy;
+  renderCalc(s, c, ccy);
+  renderMatrix(s, c, ccy);
+  renderCompare();
+}
+
+function setTab(tab) {
+  st.tab = tab;
+  $('v-calc').hidden = tab !== 'calc';
+  $('v-matrix').hidden = tab !== 'matrix';
+  $('v-compare').hidden = tab !== 'compare';
+  document.querySelectorAll('.tabs button').forEach(b => {
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $('acc').style.display = tab === 'compare' ? 'none' : '';
+  $('reset').style.visibility = tab === 'compare' ? 'hidden' : 'visible';
+  if (tab === 'calc') drawChart();
+  save();
+  window.scrollTo(0, 0);
+}
+
+// Sự kiện
+$('acc').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  st.active = b.dataset.a; save(); renderInputs(); renderOut();
+});
+document.querySelectorAll('input[data-k]').forEach(inp => {
+  inp.addEventListener('input', () => {
+    const v = parse(inp.value); if (v == null) return;
+    st.inputs[st.active][inp.dataset.k] = Math.max(0, v); save(); renderOut();
+  });
+  inp.addEventListener('blur', () => { inp.value = showNum(st.inputs[st.active][inp.dataset.k]); });
+  inp.addEventListener('focus', () => { setTimeout(() => { try { inp.select(); } catch (e) {} }, 0); });
+});
+document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.s, [mn, mx] = BOUNDS[k], s = st.inputs[st.active];
+  s[k] = Math.min(mx, Math.max(mn, Math.round(s[k] + +b.dataset.d)));
+  $('o-' + k).textContent = s[k]; save(); renderOut();
+}));
+document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
+  st.inputs[st.active].mode = b.dataset.m; save(); renderInputs(); renderOut();
+}));
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$('reset').addEventListener('click', () => {
+  $('dlgText').textContent = 'Đặt lại input của ' + ACC[st.active].label + ' về mặc định?';
+  $('dlg').hidden = false; $('dlgNo').focus();
+});
+$('dlgNo').addEventListener('click', () => { $('dlg').hidden = true; });
+$('dlgYes').addEventListener('click', () => {
+  st.inputs[st.active] = { ...DEF[st.active] }; save(); $('dlg').hidden = true; renderInputs(); renderOut();
+});
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('dlg').hidden = true; });
+
+const chartObserver = new ResizeObserver(() => { if (st.tab === 'calc') drawChart(); });
+chartObserver.observe($('chart'));
+
+renderInputs();
+renderOut();
+setTab(st.tab);
+
+// Chạy offline khi được host riêng (GitHub Pages...). Trong khung artifact, trình duyệt sẽ từ chối, không ảnh hưởng gì.
+try {
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+} catch (e) {}
+}
+</script>
+</body>
+</html>
